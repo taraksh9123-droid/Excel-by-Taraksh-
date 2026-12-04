@@ -96,10 +96,10 @@
   <div class="color-palette" id="colorPalette" hidden><strong id="paletteTitle">Choose color</strong><div id="paletteSwatches"></div><button id="customColorButton" type="button">Custom color</button></div>
   <aside class="ai-panel" id="aiPanel" hidden aria-label="Excel Flow AI">
     <div class="ai-panel-header" id="aiDragHandle"><div><strong>Excel Flow AI</strong><small id="aiConnectionLabel" hidden></small></div><div class="ai-panel-actions"><button id="aiClose" title="Close">×</button></div></div>
-    <div class="ai-chat" id="aiChat"><div class="ai-progress" id="aiProgress" hidden><span class="ai-spinner" aria-hidden="true"></span><span id="aiProgressText">Thinking...</span></div><div class="ai-messages" id="aiMessages"><div class="ai-message assistant">Hi! I can help you analyze and edit this workbook.</div></div><form class="ai-compose" id="aiForm"><textarea id="aiInput" rows="2" placeholder="Ask Excel Flow AI..." aria-label="Message"></textarea><button type="submit" title="Send message">➤</button></form><div class="ai-context"><span id="aiContextStatus"></span><button id="aiDisconnect" hidden>Disconnect</button></div></div>
+    <div class="ai-chat" id="aiChat"><div class="ai-progress" id="aiProgress" hidden><span class="ai-spinner" aria-hidden="true"></span><span id="aiProgressText">Thinking...</span></div><div class="ai-messages" id="aiMessages"><div class="ai-message assistant">Hi! I can help you analyze and edit this workbook.</div></div><div class="ai-attachments" id="aiAttachments" hidden aria-label="Images to attach"></div><form class="ai-compose" id="aiForm"><input id="aiImageInput" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden><button id="aiAttach" class="ai-attach" type="button" title="Attach up to 3 images" aria-label="Attach images">▧</button><textarea id="aiInput" rows="2" placeholder="Ask Excel Flow AI..." aria-label="Message"></textarea><button type="submit" title="Send message">➤</button></form><div class="ai-context"><span id="aiContextStatus"></span><button id="aiDisconnect" hidden>Disconnect</button></div></div>
   </aside>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-  <script>window.GROQ_API_KEY = "";</script>
+  <script>window.EXCEL_AI_WORKER_URL = "https://wordflow.tarakshchoudhary.workers.dev/v1/chat/completions";</script>
   <script src="app.js"></script>
 </body>
 </html>

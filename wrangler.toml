@@ -1,0 +1,7 @@
+name = "wordflow"
+main = "worker.js"
+compatibility_date = "2025-03-01"
+
+[vars]
+# Add your website's exact origin. Keep localhost for local development.
+ALLOWED_ORIGINS = "https://taraksh9123-droid.github.io,http://localhost:8000"

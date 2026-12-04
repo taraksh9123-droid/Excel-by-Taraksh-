@@ -1,13 +1,22 @@
 # Excel Flow
 
-Excel Flow is a browser-based spreadsheet with formulas, charts, formatting tools, and a workbook-aware AI agent powered by Groq.
+Excel Flow is a browser-based spreadsheet with formulas, charts, formatting tools, and a workbook-aware AI agent that calls Groq through a Cloudflare Worker. The chat accepts up to three JPEG, PNG, or WebP images (4 MB each).
 
-## Groq AI setup
+## Groq via Cloudflare Worker
 
-1. Open `index.html` and set `window.GROQ_API_KEY` near the bottom of the file.
-2. Select **AI** in the browser and reload the page after changing the key.
+The Worker keeps the Groq API key out of the public GitHub Pages app. It reads the key from a Cloudflare Worker secret and forwards chat requests to Groq.
 
-The app calls Groq's OpenAI-compatible chat completions endpoint with `llama-3.3-70b-versatile` and `openai/gpt-oss-120b` fallback support. Never commit an API key to this repository.
+1. Create a new, active Groq API key. A revoked key cannot be re-enabled by Cloudflare.
+2. In Cloudflare, open **Workers & Pages** → **Create application** → **Start with Hello World!**. Name the new Worker `wordflow`; do not edit `mute-bar-a279`.
+3. Open the new Worker’s code editor, replace the sample with the contents of `worker.js`, and deploy it.
+4. In the new Worker’s **Settings** → **Variables and Secrets**, add:
+   - A text variable named `ALLOWED_ORIGINS` with value `https://taraksh9123-droid.github.io,http://localhost:8000`.
+   - A secret named `GROQ_API_KEY` with your new Groq key. Do not put this key in `index.html`, JavaScript, or Git.
+5. Save/deploy the Worker settings. Copy its `workers.dev` URL, for example `https://wordflow.<your-subdomain>.workers.dev`.
+6. Confirm the Worker URL matches the value in `index.html` (`https://wordflow.tarakshchoudhary.workers.dev/v1/chat/completions`); update it if Cloudflare assigned a different URL, then publish the updated static site.
+7. Test `https://YOUR-WORKER-URL/health`, then try the **AI** button on your site.
+
+The Worker URL is public, and CORS origin checks do not prevent direct requests. Set a rate limit for the Worker and monitor Groq usage. Never share the Groq key in chat or commit it to the repository.
 
 ## Search visibility
 

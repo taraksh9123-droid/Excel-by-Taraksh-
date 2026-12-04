@@ -93,14 +93,41 @@ function buildRibbon(tab){
 }
 buildRibbon("Home");render();
 
-let groqApiKey=window.GROQ_API_KEY||sessionStorage.getItem("excel-groq-api-key")||"";
-const GROQ_MODELS=["llama-3.3-70b-versatile","openai/gpt-oss-120b"];
+let aiWorkerUrl=window.EXCEL_AI_WORKER_URL||"";
+let aiConnected=Boolean(aiWorkerUrl);
 const aiHistory=[];
+const AI_IMAGE_LIMIT=3;
+const AI_IMAGE_MAX_BYTES=4*1024*1024;
+const AI_IMAGE_TYPES=["image/jpeg","image/png","image/webp"];
+const pendingAiImages=[];
 function workbookContext(){
   const sheets=state.sheets.map(s=>({name:s.name,cells:Object.entries(s.cells).slice(0,500).map(([address,cell])=>({address,raw:cell.raw||"",value:valueAt(...address.split(":").map(Number))}))}));
   return {workbook:$("workbookTitle").textContent,activeSheet:sheet().name,selection:selectionName(),sheets,availableActions:["selectCell","setCell","format","clear","find","sort","autoSum","insertRow","insertColumn","addSheet","zoom","showFormulas"]};
 }
-function aiMessage(text,kind="assistant"){const el=document.createElement("div");el.className=`ai-message ${kind}`;el.textContent=text;$("aiMessages").append(el);$("aiMessages").scrollTop=$("aiMessages").scrollHeight}
+function aiMessage(text,kind="assistant",images=[]){
+  const el=document.createElement("div");el.className=`ai-message ${kind}`;
+  if(text){const message=document.createElement("div");message.textContent=text;el.append(message)}
+  if(images.length){const gallery=document.createElement("div");gallery.className="ai-message-images";images.forEach(image=>{const img=document.createElement("img");img.src=image.dataUrl;img.alt=image.name;img.title=image.name;gallery.append(img)});el.append(gallery)}
+  $("aiMessages").append(el);$("aiMessages").scrollTop=$("aiMessages").scrollHeight
+}
+function renderAiAttachments(){
+  const container=$("aiAttachments");container.replaceChildren();container.hidden=!pendingAiImages.length;
+  pendingAiImages.forEach((image,index)=>{
+    const item=document.createElement("div");item.className="ai-attachment";item.title=image.name;
+    const img=document.createElement("img");img.src=image.dataUrl;img.alt=image.name;
+    const remove=document.createElement("button");remove.type="button";remove.textContent="×";remove.setAttribute("aria-label",`Remove ${image.name}`);
+    remove.onclick=()=>{pendingAiImages.splice(index,1);renderAiAttachments()};
+    item.append(img,remove);container.append(item)
+  })
+}
+function readAiImage(file){
+  return new Promise((resolve,reject)=>{
+    const reader=new FileReader();
+    reader.onload=()=>typeof reader.result==="string"?resolve({name:file.name,dataUrl:reader.result}):reject(new Error(`Could not read ${file.name}.`));
+    reader.onerror=()=>reject(new Error(`Could not read ${file.name}.`));
+    reader.readAsDataURL(file)
+  })
+}
 function aiProgress(text,visible=true){$("aiProgressText").textContent=text;$("aiProgress").hidden=!visible}
 function aiAction(action){
   if(!action)return;
@@ -158,30 +185,31 @@ function localFormulaFallback(prompt){
 function localRequestFallback(prompt){
   return localFormulaFallback(prompt);
 }
-async function askGroq(prompt){
-  if(!groqApiKey){
-    aiMessage(prompt,"user");
+async function askAi(prompt,images=[]){
+  if(!aiConnected){
+    aiMessage(prompt,"user",images);
+    if(images.length){aiMessage("Image questions need the configured AI Worker. Try again after it is connected.","error");$("aiContextStatus").textContent="AI Worker not connected";return}
     const local=localRequestFallback(prompt);
     if(local?.action){aiProgress("Applying workbook changes...");aiAction(local.action);aiMessage(local.message||"Workbook updated.");$("aiContextStatus").textContent="Workbook updated";aiProgress("",false)}
-    else{aiMessage("Connect Groq to use workbook-wide agent actions. Basic formula requests are available locally.","error");$("aiContextStatus").textContent="Groq not connected"}
+    else{aiMessage("Configure the Cloudflare Worker URL in index.html to use workbook-wide AI actions. Basic formula requests are available locally.","error");$("aiContextStatus").textContent="AI Worker not connected"}
     return;
   }
-  aiMessage(prompt,"user");aiProgress("Thinking through your workbook...");$("aiContextStatus").textContent="Working";
+  aiProgress("Thinking through your workbook...");$("aiContextStatus").textContent="Working";
   const system=`You are Excel Flow's workbook agent. You must perform the user's spreadsheet request by returning an executable action, not just advice. Return ONLY one valid JSON object with no markdown: {"message":"short result","action":{"name":"setCell","args":{"address":"A1","value":"Example"}}}. For multiple edits use {"message":"short result","action":{"actions":[{"name":"setCell","args":{"address":"A1","value":"Example"}},{"name":"setFormula","args":{"address":"B1","formula":"=SUM(A1:A5)"}}]}}. If the request is conversational and needs no workbook change, use action:null. Never claim an edit was made unless you return the action that makes it. Never invent existing cell values. For requests to create a table, use createTable with start and a 2D values array. For bulk pasted data use setRange. For formulas, always use setFormula(address,formula) for one formula or fillFormula(start,end,formula) for a repeated relative formula; formulas must start with =. Use cell references and ranges such as =SUM(B2:D2). Supported functions include SUM, AVERAGE, MIN, MAX, COUNT, COUNTA, PRODUCT, ABS, ROUND, SQRT, POWER, MOD, AND, OR, NOT, IF, CONCAT, CONCATENATE, LEFT, RIGHT, LEN, UPPER, LOWER, TRIM, RAND, and RANDBETWEEN. Use calculate() after a group of formula edits when useful. Available actions: selectCell(address), setCell(address,value), setFormula(address,formula), fillFormula(start,end,formula), setRange(start,values), createTable(start,values), format(address,property,value), clear(kind), find(replace), sort(reverse), autoSum(), calculate(), insertRow(), insertColumn(), addSheet(name), zoom(value), showFormulas(enabled), setColumnWidth(value), setRowHeight(value). Use format properties bold, italic, underline, color, fill, align, wrap, format. Workbook context: ${JSON.stringify(workbookContext())}`;
-  aiHistory.push({role:"user",content:prompt});
+  if(images.length)aiHistory.forEach(message=>{if(Array.isArray(message.content))message.content=message.content.filter(part=>part.type==="text")});
+  const userContent=images.length?[{type:"text",text:prompt},...images.map(image=>({type:"image_url",image_url:{url:image.dataUrl}}))]:prompt;
+  aiMessage(prompt,"user",images);
+  aiHistory.push({role:"user",content:userContent});
+  if(aiHistory.length>30)aiHistory.splice(0,aiHistory.length-30);
   try{
-    let response,data,lastError;
-    for(const model of GROQ_MODELS){
-      const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),30000);
-      try{
-        response=await fetch("https://api.groq.com/openai/v1/chat/completions",{method:"POST",headers:{"Content-Type":"application/json",Authorization:`Bearer ${groqApiKey}`},body:JSON.stringify({model,messages:[{role:"system",content:system},...aiHistory],temperature:.2,response_format:{type:"json_object"}}),signal:controller.signal});
-        const body=await response.text();try{data=JSON.parse(body)}catch{data={error:{message:body||"Groq returned an unreadable response"}}}
-        if(response.ok)break;
-        lastError=new Error(`${model}: ${data.error?.message||`HTTP ${response.status}`}`);
-      }catch(err){lastError=err.name==="AbortError"?new Error(`${model}: request timed out after 30 seconds`):err}
-      finally{clearTimeout(timer)}
-    }
-    if(!response?.ok)throw lastError||new Error("Groq request failed");
+    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),30000);
+    let response,data;
+    try{
+      response=await fetch(aiWorkerUrl,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:[{role:"system",content:system},...aiHistory]}),signal:controller.signal});
+      const body=await response.text();try{data=JSON.parse(body)}catch{data={error:{message:body||"Cloudflare Worker returned an unreadable response"}}}
+    }catch(err){if(err.name==="AbortError")throw new Error("Groq request timed out after 30 seconds");throw err}
+    finally{clearTimeout(timer)}
+    if(!response.ok)throw new Error(data.error?.message||`Cloudflare Worker HTTP ${response.status}`);
     const text=data.choices?.[0]?.message?.content||"";
     if(!text.trim())throw new Error("Groq returned an empty response.");
     aiHistory.push({role:"assistant",content:text});
@@ -194,9 +222,25 @@ async function askGroq(prompt){
 function setupAi(){
   $("aiBtn").onclick=()=>{$("aiPanel").hidden=false;$("aiInput").focus()};
   $("aiClose").onclick=()=>{$("aiPanel").hidden=true};
-  $("aiDisconnect").onclick=()=>{groqApiKey="";sessionStorage.removeItem("excel-groq-api-key");aiHistory.length=0;$("aiConnectionLabel").textContent="Not connected";$("aiContextStatus").textContent="Groq not connected";$("aiDisconnect").hidden=true};
-  if(groqApiKey){$("aiConnectionLabel").textContent="Groq connected";$("aiContextStatus").textContent="Ready to send requests";$("aiDisconnect").hidden=false}
-  $("aiForm").onsubmit=e=>{e.preventDefault();const input=$("aiInput"),text=input.value.trim();if(!text)return;input.value="";askGroq(text)};
+  $("aiDisconnect").onclick=()=>{aiConnected=false;aiHistory.length=0;$("aiConnectionLabel").textContent="Not connected";$("aiContextStatus").textContent="AI Worker not connected";$("aiDisconnect").hidden=true};
+  if(aiConnected){$("aiConnectionLabel").textContent="Groq via Cloudflare connected";$("aiContextStatus").textContent="Ready to send requests";$("aiDisconnect").hidden=false}
+  $("aiAttach").onclick=()=> $("aiImageInput").click();
+  $("aiImageInput").onchange=async e=>{
+    const input=e.currentTarget;
+    for(const file of Array.from(input.files||[])){
+      if(pendingAiImages.length>=AI_IMAGE_LIMIT){aiMessage(`You can attach up to ${AI_IMAGE_LIMIT} images per message.`,"error");break}
+      if(!AI_IMAGE_TYPES.includes(file.type)){aiMessage(`${file.name}: use a JPEG, PNG, or WebP image.`,"error");continue}
+      if(file.size>AI_IMAGE_MAX_BYTES){aiMessage(`${file.name}: image must be 4 MB or smaller.`,"error");continue}
+      try{pendingAiImages.push(await readAiImage(file))}
+      catch(err){aiMessage(err.message,"error")}
+    }
+    renderAiAttachments();input.value=""
+  };
+  $("aiForm").onsubmit=e=>{
+    e.preventDefault();const input=$("aiInput"),text=input.value.trim(),images=pendingAiImages.splice(0);
+    if(!text&&!images.length)return;
+    input.value="";renderAiAttachments();askAi(text||(images.length?"Please analyze the attached image(s).":""),images)
+  };
   let drag=null;
   $("aiDragHandle").onpointerdown=e=>{if(e.target.closest("button"))return;const rect=$("aiPanel").getBoundingClientRect();drag={x:e.clientX,y:e.clientY,left:rect.left,top:rect.top};$("aiDragHandle").setPointerCapture(e.pointerId)};
   $("aiDragHandle").onpointermove=e=>{if(!drag)return;$("aiPanel").style.left=Math.max(0,drag.left+e.clientX-drag.x)+"px";$("aiPanel").style.top=Math.max(42,drag.top+e.clientY-drag.y)+"px";$("aiPanel").style.right="auto"};
