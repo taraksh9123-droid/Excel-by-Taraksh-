@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Excel Flow is a fast, browser-based spreadsheet with formulas, data tools, charts, cell resizing, and an AI workbook assistant.">
   <meta name="author" content="Taraksh Choudhary">
-  <meta name="theme-color" content="#081b35">
+  <meta name="theme-color" content="#1f4d40">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Excel Flow | AI Spreadsheet">
   <meta property="og:description" content="Create, edit, analyze, and visualize spreadsheets in your browser with Excel Flow and its AI workbook assistant.">
@@ -38,15 +38,16 @@
     ]
   }
   </script>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23081b35'/%3E%3Cpath d='M16 10h22l10 10v34H16a6 6 0 0 1-6-6V16a6 6 0 0 1 6-6Z' fill='%2327c7e8'/%3E%3Cpath d='M38 10v12h12' fill='%237c5cff'/%3E%3Cpath d='m22 27 7 8-7 8h7l4-5 4 5h7l-7-8 7-8h-7l-4 5-4-5z' fill='%23fff'/%3E%3C/svg%3E">
+  <link rel="icon" type="image/svg+xml" href="sheetflow.svg">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
   <header class="titlebar">
-    <div class="brand"><span class="brand-mark" aria-label="Excel Flow logo"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M16 8h22l10 10v38H16a6 6 0 0 1-6-6V14a6 6 0 0 1 6-6Z" fill="#27c7e8"/><path d="M38 8v12h12" fill="#7c5cff"/><path d="m21 27 7 8-7 8h7l4-5 4 5h7l-7-8 7-8h-7l-4 5-4-5z" fill="#fff"/></svg></span><strong>Excel Flow</strong><span id="saveStatus">Saved</span></div>
+    <div class="brand"><span class="brand-mark" aria-label="SheetFlow logo"><img src="sheetflow.svg" alt=""></span><strong>SheetFlow</strong></div>
     <div class="workbook-title" id="workbookTitle" contenteditable="true" role="textbox" aria-label="Workbook name" spellcheck="false">Book1</div>
-    <label class="command-search"><span>⌕</span><input id="commandSearch" placeholder="Search commands, tools and features"></label>
-    <div class="title-actions"><button title="Toggle theme" id="themeBtn">◐</button><button title="Help">?</button><button title="Open Excel Flow AI" id="aiBtn" class="ai-button">✦ AI</button><button class="avatar">T</button></div>
+    <span id="saveStatus" class="save-status">All changes saved</span>
+    <label class="command-search"><span>⌕</span><input id="commandSearch" placeholder="Search tools and commands"></label>
+    <div class="title-actions"><button title="Toggle theme" id="themeBtn" aria-label="Toggle theme">◐</button><button title="Help">?</button><button title="Open Excel Flow AI" id="aiBtn" class="ai-button">Ask AI</button><button class="avatar">T</button></div>
   </header>
   <nav class="tabs" id="tabs">
     <button data-tab="File">File</button><button class="active" data-tab="Home">Home</button><button data-tab="Insert">Insert</button><button data-tab="Page Layout">Page Layout</button><button data-tab="Formulas">Formulas</button><button data-tab="Data">Data</button><button data-tab="View">View</button>
@@ -58,11 +59,17 @@
     <button id="cancelEdit" title="Cancel editing">×</button><button id="confirmEdit" title="Confirm editing">✓</button>
     <input id="formulaInput" placeholder="Enter a value or formula" aria-label="Formula bar">
   </section>
-  <main class="sheet-area">
-    <div class="grid-corner" id="selectAll" title="Select all cells"></div>
-    <div class="column-headers" id="columnHeaders"></div>
-    <div class="row-headers" id="rowHeaders"></div>
-    <div class="viewport" id="viewport"><div class="grid-canvas" id="gridCanvas"></div></div>
+  <main class="workspace" id="workspace">
+    <section class="sheet-area">
+      <div class="grid-corner" id="selectAll" title="Select all cells"></div>
+      <div class="column-headers" id="columnHeaders"></div>
+      <div class="row-headers" id="rowHeaders"></div>
+      <div class="viewport" id="viewport"><div class="grid-canvas" id="gridCanvas"></div></div>
+    </section>
+    <aside class="ai-panel" id="aiPanel" aria-label="Excel Flow AI">
+      <div class="ai-panel-header" id="aiDragHandle"><div><strong>AI helper</strong><small id="aiConnectionLabel" hidden></small></div><div class="ai-panel-actions"><button id="aiClose" title="Close">×</button></div></div>
+      <div class="ai-chat" id="aiChat"><div class="ai-progress" id="aiProgress" hidden><span class="ai-spinner" aria-hidden="true"></span><span id="aiProgressText">Thinking...</span></div><div class="ai-messages" id="aiMessages"><div class="ai-message assistant">Hi! I can help organize this workbook, add formulas, and improve its design.</div></div><div class="ai-attachments" id="aiAttachments" hidden aria-label="Images to attach"></div><form class="ai-compose" id="aiForm"><input id="aiImageInput" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden><button id="aiAttach" class="ai-attach" type="button" title="Attach up to 3 images" aria-label="Attach images">▧</button><textarea id="aiInput" rows="2" placeholder="Tell me what to change" aria-label="Message"></textarea><button type="submit" title="Send message">➤</button></form><div class="ai-context"><span id="aiContextStatus"></span><button id="aiDisconnect" hidden>Disconnect</button></div></div>
+    </aside>
   </main>
   <footer>
     <div class="sheet-tabs"><button id="sheetPrev">‹</button><button id="sheetNext">›</button><div id="sheetList"></div><button id="addSheet" title="Add worksheet">＋</button></div>
@@ -86,6 +93,20 @@
   <input type="color" id="fontColorPicker" value="#242424" hidden>
   <input type="color" id="fillColorPicker" value="#d9ebff" hidden>
   <dialog id="unsavedDialog"><form method="dialog"><h3>Unsaved changes</h3><p>Save the current workbook before continuing?</p><div class="dialog-actions"><button value="save">Save and Continue</button><button value="discard">Continue Without Saving</button><button value="cancel">Cancel</button></div></form></dialog>
+  <dialog id="designPreviewDialog" class="design-preview-dialog" aria-labelledby="designPreviewTitle">
+    <h3 id="designPreviewTitle">Workbook design preview</h3>
+    <p>Review the style preview. Your data and formulas will not be changed.</p>
+    <label class="design-style-picker">Style
+      <select id="designPreviewStyle">
+        <option value="simple">Simple</option>
+        <option value="colourful">Colourful</option>
+        <option value="professional">Professional</option>
+      </select>
+    </label>
+    <div id="designPreviewSummary" class="design-preview-summary"></div>
+    <div id="designPreviewContent" class="design-preview-content"></div>
+    <div class="dialog-actions"><button id="designPreviewCancel" type="button">Cancel</button><button id="designPreviewApply" type="button">Apply</button></div>
+  </dialog>
   <div class="toast" id="toast"></div>
   <aside class="design-panel" id="designPanel" hidden aria-label="Cell design">
     <div class="design-header" id="designDragHandle"><div><strong>Cell Design</strong><small>Customize the selected cells</small></div><button id="designClose" type="button" title="Close">×</button></div>
@@ -94,10 +115,6 @@
     <div class="design-section"><strong>Text</strong><div class="design-format-row"><button id="designBold" type="button"><b>B</b> Bold</button><button id="designItalic" type="button"><i>I</i> Italic</button><button id="designUnderline" type="button"><u>U</u> Underline</button></div></div>
   </aside>
   <div class="color-palette" id="colorPalette" hidden><strong id="paletteTitle">Choose color</strong><div id="paletteSwatches"></div><button id="customColorButton" type="button">Custom color</button></div>
-  <aside class="ai-panel" id="aiPanel" hidden aria-label="Excel Flow AI">
-    <div class="ai-panel-header" id="aiDragHandle"><div><strong>Excel Flow AI</strong><small id="aiConnectionLabel" hidden></small></div><div class="ai-panel-actions"><button id="aiClose" title="Close">×</button></div></div>
-    <div class="ai-chat" id="aiChat"><div class="ai-progress" id="aiProgress" hidden><span class="ai-spinner" aria-hidden="true"></span><span id="aiProgressText">Thinking...</span></div><div class="ai-messages" id="aiMessages"><div class="ai-message assistant">Hi! I can help you analyze and edit this workbook.</div></div><div class="ai-attachments" id="aiAttachments" hidden aria-label="Images to attach"></div><form class="ai-compose" id="aiForm"><input id="aiImageInput" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden><button id="aiAttach" class="ai-attach" type="button" title="Attach up to 3 images" aria-label="Attach images">▧</button><textarea id="aiInput" rows="2" placeholder="Ask Excel Flow AI..." aria-label="Message"></textarea><button type="submit" title="Send message">➤</button></form><div class="ai-context"><span id="aiContextStatus"></span><button id="aiDisconnect" hidden>Disconnect</button></div></div>
-  </aside>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script>window.EXCEL_AI_WORKER_URL = "https://wordflow.tarakshchoudhary.workers.dev/v1/chat/completions";</script>
   <script src="app.js"></script>

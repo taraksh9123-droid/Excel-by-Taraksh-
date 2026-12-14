@@ -29,5 +29,15 @@ The app includes a descriptive page title, search/social metadata, `SoftwareAppl
 
 Search rankings and AI Overview inclusion are determined by Google and cannot be guaranteed by metadata alone.
 
+## Tests
+
+Install the test dependencies and Chromium once, then run the workbook browser tests:
+
+```sh
+npm ci
+npx playwright install chromium
+npm test
+```
+
 Author
 Taraksh Choudhary
