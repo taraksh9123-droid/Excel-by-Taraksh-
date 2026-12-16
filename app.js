@@ -1,6 +1,6 @@
 const ROWS=2000,COLS=2000,ROW_H=34,COL_W=92;let zoomScale=1;const HEADER_H=24,HEADER_W=46;
 const $=id=>document.getElementById(id);
-const state={sheets:[{name:"Sheet1",cells:{},columnWidths:{},rowHeights:{},merges:[]}],sheet:0,row:0,col:0,anchor:{row:0,col:0},selection:{r1:0,c1:0,r2:0,c2:0,mode:"cell"},editing:null,resize:null,resizing:false,theme:localStorage.getItem("excel-theme")||"light",undo:[],redo:[],dirty:false};
+const state={sheets:[{name:"Sheet1",cells:{},columnWidths:{},rowHeights:{},merges:[]}],sheet:0,row:0,col:0,anchor:{row:0,col:0},selection:{r1:0,c1:0,r2:0,c2:0,mode:"cell"},editing:null,resize:null,resizing:false,theme:localStorage.getItem("excel-theme")||"dark",undo:[],redo:[],dirty:false};
 document.body.classList.toggle("dark",state.theme==="dark");
 const key=(r,c)=>`${r}:${c}`, sheet=()=>state.sheets[state.sheet], colName=n=>{let s="";for(n++;n;n=Math.floor((n-1)/26))s=String.fromCharCode(65+(n-1)%26)+s;return s}, addr=(r,c)=>`${colName(c)}${r+1}`;
 function ensureDimensions(s){s.columnWidths=s.columnWidths||{};s.rowHeights=s.rowHeights||{};s.merges=s.merges||[];s.freezeRows=Number.isInteger(s.freezeRows)?Math.max(0,Math.min(ROWS,s.freezeRows)):0;return s}

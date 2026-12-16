@@ -388,10 +388,20 @@ test("ribbon controls fit without horizontal scrolling on every tab and viewport
         clientWidth: element.clientWidth,
         scrollWidth: element.scrollWidth,
         height: element.clientHeight,
-        buttonOutside: Array.from(element.querySelectorAll("button")).some(button => button.getBoundingClientRect().right > element.getBoundingClientRect().right + 1)
+        buttonOutside: Array.from(element.querySelectorAll("button")).some(button => button.getBoundingClientRect().right > element.getBoundingClientRect().right + 1),
+        buttonOverlap: Array.from(element.querySelectorAll("button")).some((button, index, buttons) => {
+          const box = button.getBoundingClientRect();
+          return buttons.slice(index + 1).some(other => {
+            const next = other.getBoundingClientRect();
+            return box.left < next.right && box.right > next.left && box.top < next.bottom && box.bottom > next.top;
+          });
+        }),
+        labelsVisible: Array.from(element.querySelectorAll("button span")).every(label => getComputedStyle(label).display !== "none")
       }));
       expect(ribbon.scrollWidth, `${tab} at ${width}px`).toBeLessThanOrEqual(ribbon.clientWidth + 1);
       expect(ribbon.buttonOutside, `${tab} button outside at ${width}px`).toBe(false);
+      expect(ribbon.buttonOverlap, `${tab} buttons overlap at ${width}px`).toBe(false);
+      if (width >= 781) expect(ribbon.labelsVisible, `${tab} labels should be visible at ${width}px`).toBe(true);
       if (width >= 781) expect(ribbon.height, `${tab} at ${width}px should stay on one row`).toBeLessThanOrEqual(52);
     }
   }
@@ -413,6 +423,9 @@ test("alignment ribbon buttons are labeled and set cell text alignment", async (
 
 test("theme toggle enables dark mode and AI helper can be collapsed and reopened", async ({ page }) => {
   await expect(page.locator("#aiPanel")).toBeVisible();
+  await expect(page.locator("body")).toHaveClass(/dark/);
+  await page.locator("#themeBtn").click();
+  await expect(page.locator("body")).not.toHaveClass(/dark/);
   await page.locator("#themeBtn").click();
   await expect(page.locator("body")).toHaveClass(/dark/);
   await expect(page.locator("body")).toHaveCSS("color-scheme", "dark");
